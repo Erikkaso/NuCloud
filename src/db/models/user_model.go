@@ -4,7 +4,8 @@ import "gorm.io/gorm"
 
 type User struct {
 	gorm.Model
-	Email string	`gorm:"not null"` 
+	Name string
+	Email string	`gorm:"not null;uniqueIndex"` 
 	Password string `gorm:"not null"`
-	
+	GithubUrl *string
 }

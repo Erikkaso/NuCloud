@@ -1,47 +1,41 @@
 package main
 
 import (
-  "os"
-  "log"
-  "github.com/gin-gonic/gin"
-  "github.com/joho/godotenv"
-  "gitlab.com/gitlab-org/api/client-go/v3"
+	//"os"
+	"log"
+	"net/http"
+	"os"
+	//"gitlab.com/gitlab-org/api/client-go/v3"
+	"github.com/gin-gonic/gin"
+	"github.com/joho/godotenv"
+	"nuclic.ufc.br/src/core"
+	"nuclic.ufc.br/src/controllers"
+	"nuclic.ufc.br/src/services"
+	"nuclic.ufc.br/src/db/repositories"
 )
 
-func buildapp(c *gin.Context) {
-  git, err := gitlab.NewClient(os.Getenv("GITLAB_CLIENT_TOKEN"))
-	if err != nil {
-		log.Printf("Failed to create client: %v", err)
-    c.JSON(500, gin.H{"warning": "INTERNAL ERROR"})
-	}
-  
-  url := c.PostForm("url")
-  
-  projectID := os.Getenv("PROJECT_ID")
-  opts := &gitlab.RunPipelineTriggerOptions{
-      Ref: gitlab.Ptr("main"),
-      Token: gitlab.Ptr(os.Getenv("GITLAB_PIPELINE_TOKEN")),
-      Variables: map[string]string{
-        "REPO_URL": url,
-        },
-      }
-
-  _, _, err = git.PipelineTriggers.RunPipelineTrigger(projectID, opts)
-	if err != nil {
-		log.Printf("Erro ao acionar o pipeline: %v", err)
-    c.JSON(500, gin.H{"warning": "INTERNAL ERROR"})
-	}
-
-  c.JSON(200, gin.H{"warning":"operação bem sucedida"})
-
-}
 
 func main() {
-    if err := godotenv.Load(); err != nil {
-      log.Printf("Erro ao carregar .env: %v", err)
-  }
-  router := gin.Default()
-  router.POST("/buildapp", buildapp)
-  router.Run()
+	if err := godotenv.Load(); err != nil {log.Printf("Erro ao carregar .env: %v", err)}
+
+  	db, err := database.New(os.Getenv("DB_URL"))
+  	if err != nil { log.Fatalf("banco: %v", err) }
+	if err := database.Migrate(db); err != nil { log.Fatalf("migrate: %v", err) }
+
+	userRepo := repositories.NewUserRepository(db)
+	userSvc  := services.NewUserService(userRepo)
+	userCtl  := users.NewUserController(userSvc)
+
+
+  	router := gin.Default()
+  	api := router.Group("/api/v1")
+  
+  	api.GET("/warmup", func(c *gin.Context) {
+	  c.JSON(http.StatusOK, gin.H{
+		  "message": "Started",
+        })
+    })
+	userCtl.RegisterRoutes(api)
+  	router.Run(":8080")
 }
 
