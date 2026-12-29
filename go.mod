@@ -4,6 +4,7 @@ go 1.26.0
 
 require (
 	github.com/gin-gonic/gin v1.12.0
+	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/joho/godotenv v1.5.1
 	gitlab.com/gitlab-org/api/client-go/v3 v3.55.0
 	golang.org/x/crypto v0.62.0

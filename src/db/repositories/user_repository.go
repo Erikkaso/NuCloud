@@ -1,8 +1,10 @@
 package repositories
 
-import "context"
-import "nuclic.ufc.br/src/db/models"
-import "gorm.io/gorm"
+import (
+"context"
+"nuclic.ufc.br/src/db/models"
+"gorm.io/gorm"
+)
 
 type UserRepository struct{ db *gorm.DB }
 func NewUserRepository(db *gorm.DB) *UserRepository { return &UserRepository{db: db} }
