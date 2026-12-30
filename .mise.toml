@@ -1,0 +1,38 @@
+[tools]
+go = "1.26"
+
+[tasks.deps]
+description = "Download Go dependencies"
+run = "go mod download"
+
+[tasks.test]
+description = "Run all tests"
+run = "go test ./..."
+
+[tasks.vet]
+description = "Run Go static analysis"
+run = "go vet ./..."
+
+[tasks.check]
+description = "Run static analysis"
+depends = ["vet"]
+
+[tasks.run]
+description = "Start the development API"
+run = "go run ./src"
+
+[tasks.db-up]
+description = "Start development database"
+run = "docker compose -f compose.dev.yaml up -d --wait"
+
+[tasks.db-down]
+description = "Stop development database"
+run = "docker compose -f compose.dev.yaml down"
+
+[tasks.db-logs]
+description = "Follow database logs"
+run = "docker compose -f compose.dev.yaml logs -f db"
+
+[tasks.db-status]
+description = "Show development database status"
+run = "docker compose -f compose.dev.yaml ps"
