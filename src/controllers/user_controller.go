@@ -1,4 +1,4 @@
-package users
+package controllers
 
 import (
 	"net/http"
@@ -24,7 +24,9 @@ func (h *UserController) login(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "credenciais inválidas"})
 		return
 	}
- 	c.JSON(http.StatusOK, gin.H{"token": token})
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie("Authorization", token, 3600 * 24 * 7, "", "", false, true)
+ 	c.JSON(http.StatusOK, gin.H{"message": "Acesso Liberado!"})
 }
 
 func (h *UserController) register(c *gin.Context) {

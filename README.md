@@ -1,26 +1,26 @@
-# NuCloud — Backend inicial (protótipo de build via GitLab CI)
+# NuCloud — Backend inicial (protótipo)
 
-Backend mínimo em Go que recebe a URL de um repositório GitHub e dispara uma pipeline no GitLab. A pipeline clona o repositório, detecta a tecnologia com **Railpack**, constrói a imagem com **BuildKit** (rootless) e publica no **Docker Hub**.
+API em Go (Gin) com cadastro e login de usuários e uma rota autenticada que recebe a URL de um repositório GitHub e dispara uma pipeline no GitLab. A pipeline clona o repositório, detecta a tecnologia com **Railpack**, constrói a imagem com **BuildKit** (rootless) e publica no **Docker Hub**.
 
-> Status: protótipo. O deploy no K3s ainda não está implementado (o job `deploy-job` é demonstrativo).
+> Status: protótipo, **não exponha na internet** (veja a seção 9). O deploy no K3s ainda não está implementado (o job `deploy-job` é demonstrativo).
 
 ---
 
 ## 1. Visão geral
 
 ```text
-Cliente ──POST /buildapp (url)──► Backend Go
-                                     │  Pipeline Trigger API (REST, HTTPS)
-                                     ▼
-                                 GitLab.com (projeto "builder")
-                                     │  fila de jobs
-                                     ▼
-                         Runner (compartilhado do GitLab OU worker local)
-                                     │
-        clona REPO_URL ► railpack prepare ► buildctl + railpack-frontend
-                                     │
-                                     ▼
-                                 Docker Hub (imagem)
+Cliente ──POST /api/v1/build {repo_url} + token──► API Go ──► PostgreSQL (usuários)
+                                                     │  Pipeline Trigger API (HTTPS)
+                                                     ▼
+                                             GitLab.com (projeto "builder")
+                                                     │  fila de jobs
+                                                     ▼
+                              Runner (compartilhado do GitLab OU worker local)
+                                                     │
+                    clona REPO_URL ► railpack prepare ► buildctl + railpack-frontend
+                                                     │
+                                                     ▼
+                                             Docker Hub (imagem)
 ```
 
 Pontos de design:
@@ -29,11 +29,25 @@ Pontos de design:
 - O projeto GitLab guarda só o `.gitlab-ci.yml` genérico. Cada pedido dispara uma pipeline nesse mesmo projeto, passando `REPO_URL` como variável.
 - O código **não** é passado entre jobs como artifact (artifacts sobem para o GitLab Cloud). Só o `railpack-plan.json` e o `railpack-info.json` passam.
 
+### Estrutura do código
+
+| Caminho | Responsabilidade |
+|---|---|
+| `src/main.go` | Monta as dependências e registra as rotas |
+| `src/core/` | Leitura e validação das variáveis de ambiente |
+| `src/controllers/` | Handlers HTTP |
+| `src/middleware/` | Exige o token nas rotas protegidas |
+| `src/services/` | Regras de cadastro, login e build |
+| `src/auth/` | Hash de senha (bcrypt) e JWT (HS256) |
+| `src/dtos/` | Formato dos corpos de requisição e resposta |
+| `src/db/` | Conexão, `AutoMigrate`, models e repositórios |
+
 ---
 
 ## 2. Pré-requisitos
 
-- Go 1.22+ (ou a versão que o seu `go.mod` indicar).
+- Go 1.26 (a versão do `go.mod`).
+- PostgreSQL acessível pela API (o `docker-compose.yml` sobe só o runner, não o banco).
 - Conta no GitLab.com e um **projeto privado** para as pipelines.
 - Conta no Docker Hub e um **Personal Access Token** com permissão *Read & Write*.
 - Para o worker local: Docker Engine instalado.
@@ -159,33 +173,85 @@ Pontos de atenção neste arquivo:
 
 ### 4.1 Variáveis de ambiente (`.env`)
 
+Crie o arquivo `.env` na raiz do repositório:
+
 ```dotenv
-GITLAB_CLIENT_TOKEN=<token usado para criar o client da API>
+DB_URL=postgres://<usuario>:<senha>@localhost:5432/<banco>?sslmode=disable
+SECRET_KEY=<chave aleatória com pelo menos 32 bytes>
 GITLAB_PIPELINE_TOKEN=<pipeline trigger token do projeto>
 PROJECT_ID=<ID numérico do projeto GitLab>
 ```
 
-- O `PROJECT_ID` aparece em *Settings > General* do projeto.
-- Adicione `.env` ao `.gitignore`. **Nunca versione tokens.**
-- O disparo usa o `GITLAB_PIPELINE_TOKEN`. Para ler o status de pipelines (próxima etapa), prefira um **project access token** com escopo `read_api` e papel mínimo, em vez de um token pessoal.
+| Variável | Uso | Validada na inicialização |
+|---|---|---|
+| `DB_URL` | Conexão com o PostgreSQL. `sslmode=disable` é só para banco local | sim |
+| `SECRET_KEY` | Assina os tokens JWT. Gere com `openssl rand -base64 32` | sim (mínimo de 32 bytes) |
+| `GITLAB_PIPELINE_TOKEN` | Autentica o disparo da pipeline | não |
+| `PROJECT_ID` | Projeto que tem o `.gitlab-ci.yml` (*Settings > General*) | não |
 
+- O `.env` é lido só na inicialização: **reinicie a API** depois de alterá-lo. Variáveis já exportadas no terminal têm prioridade sobre o arquivo.
+- O `.env` está no `.gitignore`. **Nunca versione tokens.**
+- `GITLAB_CLIENT_TOKEN` ainda é lido pelo código, mas **não é usado**: o disparo usa apenas o trigger token. Não é preciso defini-lo.
 
-### 4.2 Executar e testar
+### 4.2 Executar
+
+Na raiz do repositório:
 
 ```bash
-go mod tidy
-go run .
+go run ./src
 ```
 
-Em outro terminal:
+A API sobe na porta `8080` e cria ou atualiza a tabela `users` (`AutoMigrate`).
+
+### 4.3 Rotas
+
+| Método e rota | Autenticação | Corpo (JSON) | Sucesso |
+|---|---|---|---|
+| `GET /api/v1/warmup` | não | — | 200 |
+| `POST /api/v1/auth/register` | não | `name`, `email`, `password` (8 a 72), `github_url` (opcional) | 201 |
+| `POST /api/v1/auth/login` | não | `email`, `password` | 200 + cookie `Authorization` |
+| `POST /api/v1/build` | `Authorization: Bearer <token>` | `repo_url` | 200 |
+
+O login devolve o token **somente no cookie** `Authorization` (`HttpOnly`, `SameSite=Lax`). A rota protegida, porém, lê o token **somente do cabeçalho** `Authorization: Bearer`. Por enquanto, é preciso copiar o valor do cookie para o cabeçalho. O token vale 24 horas.
+
+Erros de `POST /api/v1/build`:
+
+| Status | Causa |
+|---|---|
+| 400 | Corpo não é JSON ou falta `repo_url` |
+| 401 | Token ausente, inválido ou expirado |
+| 502 | O GitLab recusou o disparo ou está indisponível (detalhe no log da API) |
+| 500 | Erro interno (detalhe no log da API) |
+
+### 4.4 Testar
+
+Cadastro e login:
 
 ```bash
-curl -X POST -d "url=https://github.com/<dono>/<repo>" http://localhost:8080/buildapp
+curl -i -X POST localhost:8080/api/v1/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Teste","email":"teste@exemplo.com","password":"senha1234"}'
+
+curl -i -c cookies.txt -X POST localhost:8080/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"teste@exemplo.com","password":"senha1234"}'
 ```
 
-O endpoint responde assim que o GitLab aceita o disparo. A pipeline segue de forma assíncrona. Acompanhe em *Build > Pipelines* no GitLab.
+Build (**dispara uma pipeline de verdade**):
 
-### 4.3 Testar o disparo direto, sem o backend
+```bash
+TOKEN=$(awk '$6=="Authorization"{print $7}' cookies.txt)
+rm cookies.txt
+
+curl -i -X POST localhost:8080/api/v1/build \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"repo_url":"https://github.com/<dono>/<repo>"}'
+```
+
+A API responde assim que o GitLab aceita o disparo. A pipeline segue de forma assíncrona: acompanhe em *Build > Pipelines* no GitLab.
+
+### 4.5 Testar o disparo direto, sem a API
 
 ```bash
 read -rs TRIGGER_TOKEN
@@ -333,6 +399,10 @@ Builds consomem CPU, RAM e disco. No WSL2, a memória é limitada pelo `.wslconf
 | Job roda mas `docker ps` está vazio | Runner compartilhado pegou o job | Seção 6.5 |
 | Job em *pending* | Falta a tag no job, runner offline ou `concurrent` ocupado | Confira tags, `docker logs gitlab-runner` e o `concurrent` |
 | HTTP 429 na API | Rate limit do GitLab.com | Fila no backend e espera com backoff |
+| API encerra com `config: ...` | `DB_URL` ausente ou `SECRET_KEY` curta | Seção 4.1 |
+| `/build` responde 400 `link invalido` | Corpo enviado como formulário (multipart) ou sem `repo_url` | Envie JSON com `Content-Type: application/json` |
+| `/build` responde 401 | Token fora do cabeçalho `Authorization: Bearer` ou expirado | Seção 4.3 |
+| Log `.../trigger/pipeline: 404` | Trigger token e `PROJECT_ID` de projetos diferentes, token revogado ou ID errado | Confira os dois no mesmo projeto e reinicie a API (teste com a seção 4.5) |
 
 ---
 
@@ -345,7 +415,8 @@ Builds consomem CPU, RAM e disco. No WSL2, a memória é limitada pelo `.wslconf
   - `CI_JOB_TOKEN`: automático e temporário, usado pelo job.
   - Docker Hub PAT: só publicar imagens.
 - Não cole tokens em terminais, chats ou logs. Prefira `read -rs` e variáveis de ambiente.
-- Valide toda entrada do cliente no backend (a URL, no mínimo).
+- Valide toda entrada do cliente no backend. **A `repo_url` ainda não é validada** (só é exigido que não esteja vazia).
+- Senhas são guardadas como hash bcrypt.
 - O GitLab Cloud ainda recebe nomes de projeto, status, **logs** e artifacts. Evite imprimir segredos nos jobs.
 - **Rate limits:** os limites do GitLab.com valem por usuário/token e são compartilhados entre todos os clientes do backend. Use fila, backoff no 429 e, no futuro, webhooks de pipeline em vez de polling.
 
@@ -353,8 +424,24 @@ Builds consomem CPU, RAM e disco. No WSL2, a memória é limitada pelo `.wslconf
 
 ## 9. Limitações e próximos passos
 
+Antes de aceitar usuários de terceiros:
+
+- Validar a `repo_url` (aceitar só `https://github.com/<dono>/<repo>`).
+- Proteger o `DOCKER_TOKEN`: o código do repositório roda durante o build, no mesmo job que tem o token.
+- Usar tags de imagem únicas por build (hoje um build sobrescreve o outro).
+- Servir por HTTPS e marcar o cookie como `Secure`.
+- Limitar requisições (rate limit) no login e no build.
+
+Outros ajustes na API:
+
+- Unificar a entrega do token (cookie ou cabeçalho). Se a API passar a aceitar o cookie, adicionar proteção contra CSRF.
+- Alinhar a validade do cookie (7 dias) com a do token (24 horas).
+- Responder 202 no build e devolver o ID da pipeline.
+- Registrar os builds por usuário.
+
+Demais itens:
+
 - Fixar as versões do Railpack CLI e do frontend (sem `:latest`).
-- Usar tags de imagem únicas por build.
 - Passar o `COMMIT_SHA` para que os dois jobs clonem o mesmo commit.
 - Consultar o status da pipeline (token de projeto com `read_api`) ou receber webhooks de pipeline.
 - Autenticar o acesso aos repositórios privados dos clientes com um **GitHub App** e tokens de instalação de curta duração.
