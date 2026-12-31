@@ -12,13 +12,22 @@ import (
 
 type BuildService interface{
 	BuildApplication(ctx context.Context, repo_url string) error
-	}
+}
 type BuildController struct{svc BuildService}
 func NewBuildController(svc BuildService) (*BuildController) { return &BuildController{svc: svc} }
 
+// build godoc
+//
+//	@Summary	Dispara o build de um repositório
+//	@Tags		build
+//	@Param		request	body		dtos.BuildRequest	true	"Repositório"
+//	@Success	200
+//	@Failure	400,401,502	{object}	dtos.ErrorResponse
+//	@Security	BearerAuth
+//	@Router		/build [post]
 func (h *BuildController) build(c *gin.Context) {
 	var req dtos.BuildRequest
-
+	
 	if err := c.ShouldBindJSON(&req); err != nil {c.JSON(http.StatusBadRequest, gin.H{"error": "link invalido"}); return}
 	err := h.svc.BuildApplication(c.Request.Context(), req.RepoUrl)
 	if err != nil {

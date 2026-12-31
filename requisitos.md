@@ -15,7 +15,7 @@ Usuário
 Aplicação
 
 * aplicação usa gitlab para fazer fluxo de ci/cd
-* gitlab pega código o código do repositório
+* gitlab pega o código do repositório
 * gitlab utiliza railpack pra compilar código
 
 
