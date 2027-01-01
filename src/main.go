@@ -14,8 +14,19 @@ import (
 	"nuclic.ufc.br/src/db/repositories"
 	"nuclic.ufc.br/src/services"
 	"nuclic.ufc.br/src/middleware"
+	_ "nuclic.ufc.br/docs"
+	swaggerFiles "github.com/swaggo/files" 
+	ginSwagger "github.com/swaggo/gin-swagger" 
 )
 
+// @title                       NuCloud API
+// @version                     1.0
+// @BasePath                    /api/v1
+// @securityDefinitions.apikey  BearerAuth
+// @in                          header
+// @name                        Authorization
+// @accept   					json
+// @produce  					json
 
 func main() {
 	if err := godotenv.Load(); err != nil {log.Printf("Erro ao carregar .env: %v", err)}
@@ -45,6 +56,10 @@ func main() {
     })
 	userCtl.RegisterRoutes(api)
 	buildCtl.RegisterRoutes(protected)
-  	router.Run(":8080")
+
+	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	if err := router.Run(":8080"); err != nil {
+		log.Fatalf("servidor: %v", err)
+	}
 }
 

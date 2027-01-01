@@ -24,8 +24,8 @@ func (s *BuildService) BuildApplication(ctx context.Context, repo_url string) er
 	
 	projectID := s.project_id
 	opts := &gitlab.RunPipelineTriggerOptions{
-		Ref: gitlab.Ptr("main"),
-		Token: gitlab.Ptr(s.gitlab_pipeline_token),
+		Ref: new("main"),
+		Token: new(s.gitlab_pipeline_token),
 		Variables: map[string]string{
 			"REPO_URL": repo_url,
 			},

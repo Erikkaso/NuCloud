@@ -14,7 +14,14 @@ type UserService interface {
 type UserController struct{ svc UserService }
 func NewUserController(svc UserService) *UserController { return &UserController{svc: svc} }
 
-
+// login godoc
+//
+//	@Summary	Faz login
+//	@Tags		auth
+//	@Param		request	body		dtos.LoginRequest	true	"Credenciais"
+//	@Success	200		{object}	map[string]string
+//	@Failure	400,401	{object}	map[string]string
+//	@Router		/auth/login [post]
 func (h *UserController) login(c *gin.Context) {
 	var req dtos.LoginRequest
 
@@ -29,6 +36,14 @@ func (h *UserController) login(c *gin.Context) {
  	c.JSON(http.StatusOK, gin.H{"message": "Acesso Liberado!"})
 }
 
+// register godoc
+//
+//	@Summary	Cadastra um usuário
+//	@Tags		auth
+//	@Param		request	body		dtos.RegisterRequest	true	"Dados do usuário"
+//	@Success	201		{object}	map[string]string
+//	@Failure	400		{object}	map[string]string
+//	@Router		/auth/register [post]
 func (h *UserController) register(c *gin.Context) {
 	var req dtos.RegisterRequest
 	if err := c.ShouldBindJSON(&req); err != nil {c.JSON(http.StatusBadRequest, gin.H{"error": "dados inválidos"}); return}
