@@ -1,20 +1,24 @@
 package main
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
-	swaggerFiles "github.com/swaggo/files"
-	ginSwagger "github.com/swaggo/gin-swagger"
 
-	_ "nuclic.ufc.br/docs"
 	"nuclic.ufc.br/internal/auth"
 	"nuclic.ufc.br/internal/build"
 	"nuclic.ufc.br/internal/config"
 	"nuclic.ufc.br/internal/database"
 	"nuclic.ufc.br/internal/middleware"
+	"nuclic.ufc.br/internal/server"
 	"nuclic.ufc.br/internal/user"
 )
 
@@ -28,61 +32,112 @@ import (
 // @produce                     json
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
 	if err := godotenv.Load(); err != nil {
 		log.Printf("Erro ao carregar .env: %v", err)
 	}
 
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatalf("config: %v", err)
+		return fmt.Errorf("config: %w", err)
 	}
 
 	db, err := database.New(cfg.DatabaseURL)
 	if err != nil {
-		log.Fatalf("banco: %v", err)
+		return fmt.Errorf("banco: %w", err)
 	}
+
+	sqlDB, err := db.DB()
+	if err != nil {
+		return fmt.Errorf("database connection: %w", err)
+	}
+
+	defer func() {
+		if err := sqlDB.Close(); err != nil {
+			log.Printf("database close: %v", err)
+		}
+	}()
 
 	if err := database.Migrate(db, &user.User{}); err != nil {
-		log.Fatalf("migrate: %v", err)
+		return fmt.Errorf("migrate: %w", err)
 	}
 
+	// Authentication dependencies.
 	jwtToken := auth.NewTokenService([]byte(cfg.SecretKey))
 	authMiddleware := middleware.NewAuthMiddleware(jwtToken)
 
+	// User dependencies.
 	userRepo := user.NewRepository(db)
 	userService := user.NewService(userRepo, jwtToken)
 	userHandler := user.NewHandler(userService)
 
+	// Build dependencies.
 	buildService := build.NewService(
 		cfg.GitLabPipelineToken,
 		cfg.GitLabProjectID,
 	)
 	buildHandler := build.NewHandler(buildService)
 
-	router := gin.Default()
-
-	// Do not trust forwarded client IP headers unless a proxy is configured.
-	if err := router.SetTrustedProxies(nil); err != nil {
-		log.Fatalf("trusted proxies: %v", err)
+	// HTTP router.
+	router, err := server.NewRouter(
+		userHandler,
+		buildHandler,
+		authMiddleware.RequireAuth,
+	)
+	if err != nil {
+		return fmt.Errorf("router: %w", err)
 	}
 
-	api := router.Group("/api/v1")
+	// HTTP server.
+	httpServer := server.NewHTTPServer(cfg.HTTPAddr, router)
 
-	protected := api.Group("")
-	protected.Use(authMiddleware.RequireAuth)
+	// Graceful shutdown.
+	ctx, stop := signal.NotifyContext(
+		context.Background(),
+		os.Interrupt,
+		syscall.SIGTERM,
+	)
+	defer stop()
 
-	api.GET("/warmup", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{
-			"message": "Started",
-		})
-	})
+	serverErrors := make(chan error, 1)
 
-	userHandler.RegisterRoutes(api)
-	buildHandler.RegisterRoutes(protected)
+	go func() {
+		log.Printf("HTTP server listening on %s", cfg.HTTPAddr)
+		serverErrors <- httpServer.ListenAndServe()
+	}()
 
-	router.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	select {
+	case err := <-serverErrors:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("HTTP server: %w", err)
+		}
 
-	if err := router.Run(":8080"); err != nil {
-		log.Fatalf("servidor: %v", err)
+	case <-ctx.Done():
+		log.Println("Shutting down HTTP server...")
+
+		shutdownCtx, cancel := context.WithTimeout(
+			context.Background(),
+			10*time.Second,
+		)
+		defer cancel()
+
+		if err := httpServer.Shutdown(shutdownCtx); err != nil {
+			_ = httpServer.Close()
+			return fmt.Errorf("HTTP server shutdown: %w", err)
+		}
+
+		if err := <-serverErrors; err != nil &&
+			!errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("HTTP server: %w", err)
+		}
+
+		log.Println("HTTP server stopped")
 	}
+
+	return nil
 }
