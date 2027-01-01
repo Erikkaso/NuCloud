@@ -5,7 +5,7 @@
 *.so
 *.dylib
 /bin/
-/build/ 
+/build/
 
 
 *.test
@@ -25,5 +25,3 @@ go.work.sum
 .idea/
 *.swp
 .DS_Store
-
-.env

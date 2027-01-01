@@ -1,56 +1,105 @@
-package test
+package example
 
 import (
-  "os"
-  "log"
-  "github.com/gin-gonic/gin"
-  "github.com/joho/godotenv"
-  "gitlab.com/gitlab-org/api/client-go/v3"
-  "testing"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/gin-gonic/gin"
 )
 
-func buildapp(c *gin.Context) {
-  git, err := gitlab.NewClient(os.Getenv("GITLAB_CLIENT_TOKEN"))
-	if err != nil {
-		log.Printf("Failed to create client: %v", err)
-    c.JSON(500, gin.H{"warning": "INTERNAL ERROR"})
-    return
+func TestBuildAppHandlerSuccess(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	t.Setenv("GITLAB_CLIENT_TOKEN", "client-token")
+	t.Setenv("PROJECT_ID", "12345")
+	t.Setenv("GITLAB_PIPELINE_TOKEN", "pipeline-token")
+
+	var called bool
+
+	fakeTrigger := func(clientToken, projectID, pipelineToken, repoURL string) error {
+		called = true
+
+		if clientToken != "client-token" {
+			t.Errorf("unexpected client token: %s", clientToken)
+		}
+		if projectID != "12345" {
+			t.Errorf("unexpected project ID: %s", projectID)
+		}
+		if pipelineToken != "pipeline-token" {
+			t.Errorf("unexpected pipeline token: %s", pipelineToken)
+		}
+		if repoURL != "https://example.com/repo.git" {
+			t.Errorf("unexpected repository URL: %s", repoURL)
+		}
+
+		return nil
 	}
 
-  url := c.PostForm("url")
-  
-  projectID := os.Getenv("PROJECT_ID")
-  opts := &gitlab.RunPipelineTriggerOptions{
-      Ref: gitlab.Ptr("main"),
-      Token: gitlab.Ptr(os.Getenv("GITLAB_PIPELINE_TOKEN")),
-      Variables: map[string]string{
-        "REPO_URL": url,
-        },
-      }
+	router := gin.New()
+	router.POST("/buildapp", buildAppHandler(fakeTrigger))
 
-  _, _, err = git.PipelineTriggers.RunPipelineTrigger(projectID, opts)
-	if err != nil {
-		log.Printf("Erro ao acionar o pipeline: %v", err)
-    c.JSON(500, gin.H{"warning": "INTERNAL ERROR"})
-    return
+	form := url.Values{}
+	form.Set("url", "https://example.com/repo.git")
+
+	req := httptest.NewRequest(
+		http.MethodPost,
+		"/buildapp",
+		strings.NewReader(form.Encode()),
+	)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, req)
+
+	if recorder.Code != http.StatusOK {
+		t.Errorf("expected status %d, got %d", http.StatusOK, recorder.Code)
 	}
 
-  c.JSON(200, gin.H{"warning":"operação bem sucedida"})
+	if !called {
+		t.Error("expected pipeline trigger to be called")
+	}
 
+	if !strings.Contains(recorder.Body.String(), "operação bem sucedida") {
+		t.Errorf("unexpected response body: %s", recorder.Body.String())
+	}
 }
 
-func main() {
-    if err := godotenv.Load(".env"); err != nil {
-      if err := godotenv.Load("../../.env"); err != nil {
-        log.Printf("Erro ao carregar .env: %v", err)
-      }
-  }
-  router := gin.Default()
-  router.POST("/buildapp", buildapp)
-  router.Run()
-}
+func TestBuildAppHandlerError(t *testing.T) {
+	gin.SetMode(gin.TestMode)
 
-func TestRun(t *testing.T) {
-	main()
-}
+	fakeTrigger := func(_, _, _, _ string) error {
+		return errors.New("GitLab API error")
+	}
 
+	router := gin.New()
+	router.POST("/buildapp", buildAppHandler(fakeTrigger))
+
+	form := url.Values{}
+	form.Set("url", "https://example.com/repo.git")
+
+	req := httptest.NewRequest(
+		http.MethodPost,
+		"/buildapp",
+		strings.NewReader(form.Encode()),
+	)
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, req)
+
+	if recorder.Code != http.StatusInternalServerError {
+		t.Errorf(
+			"expected status %d, got %d",
+			http.StatusInternalServerError,
+			recorder.Code,
+		)
+	}
+
+	if !strings.Contains(recorder.Body.String(), "INTERNAL ERROR") {
+		t.Errorf("unexpected response body: %s", recorder.Body.String())
+	}
+}
