@@ -7,16 +7,16 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
+	_ "nuclic.ufc.br/docs"
 	"nuclic.ufc.br/src/auth"
 	"nuclic.ufc.br/src/controllers"
 	"nuclic.ufc.br/src/core"
 	"nuclic.ufc.br/src/db"
 	"nuclic.ufc.br/src/db/repositories"
-	"nuclic.ufc.br/src/services"
 	"nuclic.ufc.br/src/middleware"
-	_ "nuclic.ufc.br/docs"
-	swaggerFiles "github.com/swaggo/files" 
-	ginSwagger "github.com/swaggo/gin-swagger" 
+	"nuclic.ufc.br/src/services"
 )
 
 // @title                       NuCloud API
@@ -29,31 +29,41 @@ import (
 // @produce  					json
 
 func main() {
-	if err := godotenv.Load(); err != nil {log.Printf("Erro ao carregar .env: %v", err)}
-	cfg, err := configs.Load(); if err != nil { log.Fatalf("config: %v", err) }
-  	db, err := database.New(cfg.DB_URL); if err != nil { log.Fatalf("banco: %v", err) }
-	if err := database.Migrate(db); err != nil { log.Fatalf("migrate: %v", err) }
+	if err := godotenv.Load(); err != nil {
+		log.Printf("Erro ao carregar .env: %v", err)
+	}
+	cfg, err := configs.Load()
+	if err != nil {
+		log.Fatalf("config: %v", err)
+	}
+	db, err := database.New(cfg.DB_URL)
+	if err != nil {
+		log.Fatalf("banco: %v", err)
+	}
+	if err := database.Migrate(db); err != nil {
+		log.Fatalf("migrate: %v", err)
+	}
 
 	jwt_token := auth.NewTokenService([]byte(cfg.SECRET_KEY))
 	authMw := middleware.NewAuthMiddleware(jwt_token)
 
 	userRepo := repositories.NewUserRepository(db)
-	userSvc  := services.NewUserService(userRepo, jwt_token)
-	userCtl  := controllers.NewUserController(userSvc)
+	userSvc := services.NewUserService(userRepo, jwt_token)
+	userCtl := controllers.NewUserController(userSvc)
 
 	buildSvc := services.NewBuildService(cfg.GITLAB_CLIENT_TOKEN, cfg.GITLAB_PIPELINE_TOKEN, cfg.PROJECT_ID)
 	buildCtl := controllers.NewBuildController(buildSvc)
 
-  	router := gin.Default()
-  	api := router.Group("/api/v1")
+	router := gin.Default()
+	api := router.Group("/api/v1")
 	protected := api.Group("")
 	protected.Use(authMw.RequireAuth)
-  
-  	api.GET("/warmup", func(c *gin.Context) {
-	  c.JSON(http.StatusOK, gin.H{
-		  "message": "Started",
-        })
-    })
+
+	api.GET("/warmup", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{
+			"message": "Started",
+		})
+	})
 	userCtl.RegisterRoutes(api)
 	buildCtl.RegisterRoutes(protected)
 
@@ -62,4 +72,3 @@ func main() {
 		log.Fatalf("servidor: %v", err)
 	}
 }
-
