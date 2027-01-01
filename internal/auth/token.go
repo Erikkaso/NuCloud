@@ -31,14 +31,23 @@ func (t *TokenService) CreateToken(user_id string) (string, error) {
 }
 
 func (t *TokenService) VerifyToken(tokenString string) (uint, error) {
-	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (any, error) { return t.secretKey, nil }, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
+	token, err := jwt.Parse(
+		tokenString,
+		func(token *jwt.Token) (any, error) {
+			return t.secretKey, nil
+		},
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithExpirationRequired(),
+	)
 	if err != nil {
 		return 0, err
 	}
+
 	claims, ok := token.Claims.(jwt.MapClaims)
 	if !ok {
 		return 0, errors.New("token invalido")
 	}
+
 	if claims["token_type"] != "access" {
 		return 0, errors.New("token invalido")
 	}
@@ -47,7 +56,8 @@ func (t *TokenService) VerifyToken(tokenString string) (uint, error) {
 	if err != nil {
 		return 0, err
 	}
-	id, err := strconv.ParseUint(sub, 10, 64)
+
+	id, err := strconv.ParseUint(sub, 10, strconv.IntSize)
 	if err != nil {
 		return 0, err
 	}
