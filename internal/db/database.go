@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
-	"nuclic.ufc.br/src/db/models"
+	"nuclic.ufc.br/internal/db/models"
 )
 
 func New(db_url string) (*gorm.DB, error) {

@@ -3,8 +3,8 @@ package services
 import (
 	"context"
 	"errors"
-	"nuclic.ufc.br/src/auth"
-	"nuclic.ufc.br/src/db/models"
+	"nuclic.ufc.br/internal/auth"
+	"nuclic.ufc.br/internal/db/models"
 	"strconv"
 )
 

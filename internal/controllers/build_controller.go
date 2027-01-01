@@ -6,8 +6,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"log"
 	"net/http"
-	"nuclic.ufc.br/src/dtos"
-	"nuclic.ufc.br/src/services"
+	"nuclic.ufc.br/internal/dtos"
+	"nuclic.ufc.br/internal/services"
 )
 
 type BuildService interface {

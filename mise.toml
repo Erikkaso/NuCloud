@@ -31,7 +31,7 @@ depends = ["fmt-check", "test", "vet", "build"]
 
 [tasks.run]
 description = "Start the development API"
-run = "go run ./src"
+run = "go run ./cmd/nucloud"
 
 [tasks.db-up]
 description = "Start development database"

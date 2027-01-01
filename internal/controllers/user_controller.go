@@ -4,7 +4,7 @@ import (
 	"context"
 	"github.com/gin-gonic/gin"
 	"net/http"
-	"nuclic.ufc.br/src/dtos"
+	"nuclic.ufc.br/internal/dtos"
 )
 
 type UserService interface {

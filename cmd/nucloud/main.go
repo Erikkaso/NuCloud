@@ -10,13 +10,13 @@ import (
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 	_ "nuclic.ufc.br/docs"
-	"nuclic.ufc.br/src/auth"
-	"nuclic.ufc.br/src/controllers"
-	"nuclic.ufc.br/src/core"
-	"nuclic.ufc.br/src/db"
-	"nuclic.ufc.br/src/db/repositories"
-	"nuclic.ufc.br/src/middleware"
-	"nuclic.ufc.br/src/services"
+	"nuclic.ufc.br/internal/auth"
+	"nuclic.ufc.br/internal/controllers"
+	"nuclic.ufc.br/internal/core"
+	"nuclic.ufc.br/internal/db"
+	"nuclic.ufc.br/internal/db/repositories"
+	"nuclic.ufc.br/internal/middleware"
+	"nuclic.ufc.br/internal/services"
 )
 
 // @title                       NuCloud API

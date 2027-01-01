@@ -3,7 +3,7 @@ package repositories
 import (
 	"context"
 	"gorm.io/gorm"
-	"nuclic.ufc.br/src/db/models"
+	"nuclic.ufc.br/internal/db/models"
 )
 
 type UserRepository struct{ db *gorm.DB }
