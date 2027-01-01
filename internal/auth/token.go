@@ -47,7 +47,7 @@ func (t *TokenService) VerifyToken(tokenString string) (uint, error) {
 	if err != nil {
 		return 0, err
 	}
-	id, err := strconv.ParseUint(sub, 10, 64)
+	id, err := strconv.ParseUint(sub, 10, strconv.IntSize)
 	if err != nil {
 		return 0, err
 	}
