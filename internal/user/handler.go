@@ -64,7 +64,7 @@ func (h *Handler) login(c *gin.Context) {
 		3600*24*7,
 		"",
 		"",
-		false,
+		true,
 		true,
 	)
 
