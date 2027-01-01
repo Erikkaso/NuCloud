@@ -2,7 +2,7 @@ package auth
 
 import "golang.org/x/crypto/bcrypt"
 
-const bcryptCost  = 12
+const bcryptCost = 12
 
 func CheckPwd(hash_password, text_password string) error {
 	return bcrypt.CompareHashAndPassword([]byte(hash_password), []byte(text_password))
