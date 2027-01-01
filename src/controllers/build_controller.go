@@ -1,20 +1,21 @@
 package controllers
 
 import (
-"log"
-"errors"
-"context"
-"net/http"
-"nuclic.ufc.br/src/dtos"
-"github.com/gin-gonic/gin"
-"nuclic.ufc.br/src/services"
+	"context"
+	"errors"
+	"github.com/gin-gonic/gin"
+	"log"
+	"net/http"
+	"nuclic.ufc.br/src/dtos"
+	"nuclic.ufc.br/src/services"
 )
 
-type BuildService interface{
+type BuildService interface {
 	BuildApplication(ctx context.Context, repo_url string) error
 }
-type BuildController struct{svc BuildService}
-func NewBuildController(svc BuildService) (*BuildController) { return &BuildController{svc: svc} }
+type BuildController struct{ svc BuildService }
+
+func NewBuildController(svc BuildService) *BuildController { return &BuildController{svc: svc} }
 
 // build godoc
 //
@@ -27,8 +28,11 @@ func NewBuildController(svc BuildService) (*BuildController) { return &BuildCont
 //	@Router		/build [post]
 func (h *BuildController) build(c *gin.Context) {
 	var req dtos.BuildRequest
-	
-	if err := c.ShouldBindJSON(&req); err != nil {c.JSON(http.StatusBadRequest, gin.H{"error": "link invalido"}); return}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "link invalido"})
+		return
+	}
 	err := h.svc.BuildApplication(c.Request.Context(), req.RepoUrl)
 	if err != nil {
 		switch {
@@ -41,11 +45,11 @@ func (h *BuildController) build(c *gin.Context) {
 			log.Printf("build: %v", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "erro interno"})
 		}
-    return
+		return
 	}
 	c.JSON(200, gin.H{"message": "build iniciado"})
 }
 
 func (h *BuildController) RegisterRoutes(router *gin.RouterGroup) {
-    router.POST("/build", h.build)
+	router.POST("/build", h.build)
 }
