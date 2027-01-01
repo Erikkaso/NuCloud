@@ -6,6 +6,7 @@ import (
 )
 
 type Config struct {
+	HTTPAddr            string
 	SecretKey           string
 	DatabaseURL         string
 	GitLabPipelineToken string
@@ -13,7 +14,13 @@ type Config struct {
 }
 
 func Load() (*Config, error) {
+	httpAddr := os.Getenv("HTTP_ADDR")
+	if httpAddr == "" {
+		httpAddr = ":8080"
+	}
+
 	cfg := &Config{
+		HTTPAddr:            httpAddr,
 		SecretKey:           os.Getenv("SECRET_KEY"),
 		DatabaseURL:         os.Getenv("DB_URL"),
 		GitLabPipelineToken: os.Getenv("GITLAB_PIPELINE_TOKEN"),
