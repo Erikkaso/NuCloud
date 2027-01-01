@@ -1,0 +1,9 @@
+# Default code ownership
+* @Nik-Rian @Erikkaso
+
+# CI and repository configuration
+/.github/ @Nik-Rian @Erikkaso
+
+# Go dependencies
+/go.mod @Nik-Rian @Erikkaso
+/go.sum @Nik-Rian @Erikkaso
