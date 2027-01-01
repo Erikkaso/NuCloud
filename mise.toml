@@ -33,6 +33,10 @@ depends = ["fmt-check", "test", "vet", "build"]
 description = "Start the development API"
 run = "go run ./cmd/nucloud"
 
+[tasks.docs]
+description = "Regenerate Swagger documentation"
+run = "go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g cmd/nucloud/main.go -o docs --parseInternal"
+
 [tasks.db-up]
 description = "Start development database"
 run = "docker compose -f compose.dev.yaml up -d --wait"

@@ -28,7 +28,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/dtos.LoginRequest"
+                            "$ref": "#/definitions/user.LoginRequest"
                         }
                     }
                 ],
@@ -76,7 +76,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/dtos.RegisterRequest"
+                            "$ref": "#/definitions/user.RegisterRequest"
                         }
                     }
                 ],
@@ -120,7 +120,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/dtos.BuildRequest"
+                            "$ref": "#/definitions/build.BuildRequest"
                         }
                     }
                 ],
@@ -131,19 +131,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/dtos.ErrorResponse"
+                            "$ref": "#/definitions/build.ErrorResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/dtos.ErrorResponse"
+                            "$ref": "#/definitions/build.ErrorResponse"
                         }
                     },
                     "502": {
                         "description": "Bad Gateway",
                         "schema": {
-                            "$ref": "#/definitions/dtos.ErrorResponse"
+                            "$ref": "#/definitions/build.ErrorResponse"
                         }
                     }
                 }
@@ -151,7 +151,7 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "dtos.BuildRequest": {
+        "build.BuildRequest": {
             "type": "object",
             "required": [
                 "repo_url"
@@ -162,7 +162,7 @@ const docTemplate = `{
                 }
             }
         },
-        "dtos.ErrorResponse": {
+        "build.ErrorResponse": {
             "type": "object",
             "properties": {
                 "error": {
@@ -170,7 +170,7 @@ const docTemplate = `{
                 }
             }
         },
-        "dtos.LoginRequest": {
+        "user.LoginRequest": {
             "type": "object",
             "required": [
                 "email",
@@ -187,7 +187,7 @@ const docTemplate = `{
                 }
             }
         },
-        "dtos.RegisterRequest": {
+        "user.RegisterRequest": {
             "type": "object",
             "required": [
                 "email",

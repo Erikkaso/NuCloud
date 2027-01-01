@@ -1,18 +1,18 @@
 basePath: /api/v1
 definitions:
-  dtos.BuildRequest:
+  build.BuildRequest:
     properties:
       repo_url:
         type: string
     required:
     - repo_url
     type: object
-  dtos.ErrorResponse:
+  build.ErrorResponse:
     properties:
       error:
         type: string
     type: object
-  dtos.LoginRequest:
+  user.LoginRequest:
     properties:
       email:
         type: string
@@ -24,7 +24,7 @@ definitions:
     - email
     - password
     type: object
-  dtos.RegisterRequest:
+  user.RegisterRequest:
     properties:
       email:
         type: string
@@ -56,7 +56,7 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/dtos.LoginRequest'
+          $ref: '#/definitions/user.LoginRequest'
       responses:
         "200":
           description: OK
@@ -87,7 +87,7 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/dtos.RegisterRequest'
+          $ref: '#/definitions/user.RegisterRequest'
       responses:
         "201":
           description: Created
@@ -112,22 +112,22 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/dtos.BuildRequest'
+          $ref: '#/definitions/build.BuildRequest'
       responses:
         "200":
           description: OK
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/dtos.ErrorResponse'
+            $ref: '#/definitions/build.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/dtos.ErrorResponse'
+            $ref: '#/definitions/build.ErrorResponse'
         "502":
           description: Bad Gateway
           schema:
-            $ref: '#/definitions/dtos.ErrorResponse'
+            $ref: '#/definitions/build.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Dispara o build de um repositório
