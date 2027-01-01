@@ -1,5 +1,5 @@
 [tools]
-go = "1.26"
+go = "1.27.5"
 
 [tasks.deps]
 description = "Download Go dependencies"
@@ -31,7 +31,11 @@ depends = ["fmt-check", "test", "vet", "build"]
 
 [tasks.run]
 description = "Start the development API"
-run = "go run ./src"
+run = "go run ./cmd/nucloud"
+
+[tasks.docs]
+description = "Regenerate Swagger documentation"
+run = "go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g cmd/nucloud/main.go -o docs --parseInternal"
 
 [tasks.db-up]
 description = "Start development database"

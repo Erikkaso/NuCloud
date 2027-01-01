@@ -198,7 +198,7 @@ PROJECT_ID=<ID numérico do projeto GitLab>
 Na raiz do repositório:
 
 ```bash
-go run ./src
+go run ./cmd/nucloud
 ```
 
 A API sobe na porta `8080` e cria ou atualiza a tabela `users` (`AutoMigrate`).
